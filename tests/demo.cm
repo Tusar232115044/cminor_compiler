@@ -1,0 +1,8 @@
+int main(void) {
+    // comment with #include is valid
+    int a = 10 /* block comment */;
+    int/**/b = 2;
+    int total = a + b * 3;
+    if (total != 16) return 1;
+    return 0;
+}

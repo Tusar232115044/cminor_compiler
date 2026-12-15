@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C Minor Compiler Studio — cminorcc</title>
+  <style>
+    :root {
+      --bg: #0f141b;
+      --panel: #161d27;
+      --panel-alt: #1c2532;
+      --border: #2a3648;
+      --text: #e6edf5;
+      --muted: #8ea0b5;
+      --accent: #4f9cf9;
+      --accent-hover: #3b88eb;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4f9cf9, #7c3aed);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 14px;
+      color: #fff;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      font-family: var(--sans);
+      font-size: 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    select:hover, button:hover {
+      border-color: #425570;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-primary:disabled, button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      background: #121821;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 12px;
+    }
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .stage-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4b5a6e;
+    }
+    .stage-pill.ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: var(--green-bg);
+      color: #bbf7d0;
+    }
+    .stage-pill.ok .dot { background: var(--green); }
+    .stage-pill.error {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: var(--red-bg);
+      color: #fecaca;
+    }
+    .stage-pill.error .dot { background: var(--red); }
+    .stage-pill.warn {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: var(--amber-bg);
+      color: #fde68a;
+    }
+    .stage-pill.warn .dot { background: var(--amber); }
+    .arrow { color: #4a5b73; font-weight: 700; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+    }
+    .pane:last-child { border-right: none; }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .editor-wrap {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: #0c1016;
+      overflow: hidden;
+    }
+    .gutter {
+      padding: 14px 10px 14px 12px;
+      background: #10161f;
+      border-right: 1px solid #1e2736;
+      color: #5a6d85;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      min-width: 44px;
+    }
+    textarea#code {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 14px;
+      background: transparent;
+      color: #f0f5fa;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 2px;
+      padding: 6px 10px 0 10px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab {
+      padding: 7px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      color: #fff;
+      background: #0c1016;
+      border-color: var(--border);
+      font-weight: 600;
+    }
+
+    .output-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px;
+      background: #0c1016;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    pre.code-out {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #dce6f2;
+    }
+
+    .banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      border: 1px solid var(--border);
+    }
+    .banner.ok {
+      background: var(--green-bg);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #dcfce7;
+    }
+    .banner.error {
+      background: var(--red-bg);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fee2e2;
+    }
+    .banner.warn {
+      background: var(--amber-bg);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fef3c7;
+    }
+
+    table.tok-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.tok-table th, table.tok-table td {
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid #1d2635;
+    }
+    table.tok-table th {
+      color: var(--muted);
+      font-weight: 600;
+      background: #121821;
+      position: sticky;
+      top: -14px;
+    }
+    .tok-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      background: #1d293b;
+      color: #93c5fd;
+    }
+    .tok-badge.kw { background: rgba(139, 92, 246, 0.22); color: #ddd6fe; }
+    .tok-badge.lit { background: rgba(34, 197, 94, 0.18); color: #bbf7d0; }
+    .tok-badge.id { background: rgba(245, 158, 11, 0.18); color: #fde68a; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 85vh;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 { margin: 0; font-size: 15px; }
+    .modal-body {
+      padding: 16px;
+      overflow: auto;
+      background: #0c1016;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">CM</div>
+        <div>
+          <h1>C Minor Compiler Studio</h1>
+          <span id="versionLabel">cminorcc · QBE 1.3 · Linux x86-64 Target</span>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <select id="sampleSelect" title="Load a sample C Minor program"></select>
+        <button id="compileBtn" class="btn-primary">Compile &amp; Run (⌘↵)</button>
+        <button id="testSuiteBtn">Run 203 Tests</button>
+        <button id="capBtn">Capabilities</button>
+      </div>
+    </header>
+
+    <div class="pipeline" id="pipelineBar">
+      <div class="stage-pill" data-tab="tokens"><span class="dot"></span>1. Lexer</div>
+      <span class="arrow">→</span>
+      <div class="stage-pill" data-tab="ast"><span class="dot"></span>2. Parser / AST</div>
+      <span class="arrow">→</span>
+      <div class="stage-pill" data-tab="symbols"><span class="dot"></span>3. Semantics</div>
+      <span class="arrow">→</span>
+      <div class="stage-pill" data-tab="ir"><span class="dot"></span>4. Student IR</div>
+      <span class="arrow">→</span>
+      <div class="stage-pill" data-tab="qbe"><span class="dot"></span>5. QBE IL (.ssa)</div>
+      <span class="arrow">→</span>
+      <div class="stage-pill" data-tab="asm"><span class="dot"></span>6. x86-64 ASM (.s)</div>
+      <span class="arrow">→</span>
+      <div class="stage-pill" data-tab="diag"><span class="dot"></span>7. Run / Exit</div>
+    </div>
+
+    <main>
+      <section class="pane">
+        <div class="pane-header">
+          <span><strong>input.cm</strong> (C Minor Source)</span>
+          <span id="cursorPos">Ln 1, Col 1</span>
+        </div>
+        <div class="editor-wrap">
+          <div class="gutter" id="gutter">1</div>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+      </section>
+
+      <section class="pane">
+        <div class="tabs" id="tabBar">
+          <button class="tab active" data-tab="diag">Summary &amp; Run</button>
+          <button class="tab" data-tab="tokens">Tokens</button>
+          <button class="tab" data-tab="ast">AST</button>
+          <button class="tab" data-tab="symbols">Symbols</button>
+          <button class="tab" data-tab="ir">Student IR</button>
+          <button class="tab" data-tab="qbe">QBE IL</button>
+          <button class="tab" data-tab="asm">x86-64 .s</button>
+          <button class="tab" data-tab="tests">Test Suite</button>
+        </div>
+        <div class="output-body" id="outputBody">
+          <div class="banner">Click <strong>Compile &amp; Run</strong> to inspect every compiler stage.</div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span id="statusText">Ready</span>
+      <span>Pipeline: Source → Tokens → AST → Symbols → Student TAC IR → QBE IL → Linux x86-64 (.s)</span>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop" id="capModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Compiler Capabilities (--capabilities)</h2>
+        <button id="closeModalBtn">Close</button>
+      </div>
+      <div class="modal-body" id="capBody">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    const codeEl = document.getElementById("code");
+    const gutterEl = document.getElementById("gutter");
+    const cursorEl = document.getElementById("cursorPos");
+    const sampleSelect = document.getElementById("sampleSelect");
+    const compileBtn = document.getElementById("compileBtn");
+    const testSuiteBtn = document.getElementById("testSuiteBtn");
+    const capBtn = document.getElementById("capBtn");
+    const outputBody = document.getElementById("outputBody");
+    const statusText = document.getElementById("statusText");
+    const capModal = document.getElementById("capModal");
+    const capBody = document.getElementById("capBody");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const versionLabel = document.getElementById("versionLabel");
+
+    let activeTab = "diag";
+    let lastCompile = null;
+    let lastTestRun = null;
+    let samples = [];
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function updateGutter() {
+      const lines = codeEl.value.split("\n").length;
+      let buf = "";
+      for (let i = 1; i <= lines; i++) buf += i + "\n";
+      gutterEl.textContent = buf;
+    }
+
+    function updateCursor() {
+      const pos = codeEl.selectionStart || 0;
+      const before = codeEl.value.slice(0, pos);
+      const lines = before.split("\n");
+      const ln = lines.length;
+      const col = lines[lines.length - 1].length + 1;
+      cursorEl.textContent = `Ln ${ln}, Col ${col}`;
+    }
+
+    codeEl.addEventListener("input", () => { updateGutter(); updateCursor(); });
+    codeEl.addEventListener("scroll", () => { gutterEl.scrollTop = codeEl.scrollTop; });
+    codeEl.addEventListener("keyup", updateCursor);
+    codeEl.addEventListener("click", updateCursor);
+    codeEl.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        runCompile();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        const s = codeEl.selectionStart;
+        const end = codeEl.selectionEnd;
+        codeEl.value = codeEl.value.slice(0, s) + "    " + codeEl.value.slice(end);
+        codeEl.selectionStart = codeEl.selectionEnd = s + 4;
+        updateGutter();
+        updateCursor();
+      }
+    });
+
+    function setTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll(".tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      renderOutput();
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll(".stage-pill").forEach(pill => {
+      pill.addEventListener("click", () => setTab(pill.dataset.tab));
+    });
+
+    function updatePipelineBar(res) {
+      const map = {
+        tokens: "tokens",
+        ast: "ast",
+        symbols: "symbols",
+        ir: "ir",
+        qbe: "qbe",
+        asm: "asm",
+        diag: "run",
+      };
+      document.querySelectorAll(".stage-pill").forEach(pill => {
+        pill.classList.remove("ok", "error", "warn");
+        if (!res || !res.stages) return;
+        const stKey = map[pill.dataset.tab];
+        const st = res.stages[stKey];
+        if (!st) return;
+        if (st.status === "ok") pill.classList.add("ok");
+        else if (st.status === "error") pill.classList.add("error");
+        else if (st.status === "warn") pill.classList.add("warn");
+      });
+    }
+
+    function renderOutput() {
+      if (activeTab === "tests") {
+        if (!lastTestRun) {
+          outputBody.innerHTML = `<div class="banner">Click <strong>Run 203 Tests</strong> to execute <code>python3 tests/run_tests.py</code>.</div>`;
+          return;
+        }
+        const cls = lastTestRun.ok ? "ok" : "error";
+        outputBody.innerHTML =
+          `<div class="banner ${cls}">${lastTestRun.ok ? "ALL AUTOMATED TESTS PASSED" : "TESTS FAILED"} (exit=${lastTestRun.exit_code})</div>` +
+          `<pre class="code-out">${escapeHtml(lastTestRun.output)}</pre>`;
+        return;
+      }
+
+      if (!lastCompile) {
+        outputBody.innerHTML = `<div class="banner">Click <strong>Compile &amp; Run</strong> to inspect every compiler stage.</div>`;
+        return;
+      }
+
+      const res = lastCompile;
+      if (activeTab === "diag") {
+        if (!res.ok) {
+          outputBody.innerHTML =
+            `<div class="banner error"><strong>Compilation Failed at stage: ${escapeHtml(res.failed_stage)}</strong>\n\n${escapeHtml(res.diagnostics)}</div>` +
+            `<div class="banner">Tip: Check the line &amp; column number in the editor on the left. No .s file was emitted.</div>`;
+          return;
+        }
+        const run = res.stages.run;
+        let runCls = "ok";
+        let runTitle = `Program Exit Code: ${run.exit_code} (PASS)`;
+        if (run.status === "warn") {
+          runCls = "warn";
+          runTitle = `Program Exit Code: ${run.exit_code} (Non-zero exit)`;
+        } else if (run.status === "error") {
+          runCls = "error";
+          runTitle = "Native Run Error";
+        } else if (run.status === "skipped") {
+          runCls = "";
+          runTitle = "Compiled to Linux x86-64 (.s)";
+        }
+        outputBody.innerHTML =
+          `<div class="banner ok"><strong>Compilation Succeeded!</strong>\nAll stages passed: Lexer → Parser/AST → Semantics → Student TAC IR → QBE IL → Linux x86-64 Assembly (.s)</div>` +
+          `<div class="banner ${runCls}"><strong>${escapeHtml(runTitle)}</strong>\n${escapeHtml(run.note || "")}</div>` +
+          `<pre class="code-out">${escapeHtml(res.stages.asm.text)}</pre>`;
+        return;
+      }
+
+      const st = res.stages[activeTab];
+      if (!st || st.status === "pending") {
+        outputBody.innerHTML = `<div class="banner error">Stage not reached because compilation stopped at <strong>${escapeHtml(res.failed_stage)}</strong>.\n\n${escapeHtml(res.diagnostics)}</div>`;
+        return;
+      }
+      if (st.status === "error") {
+        outputBody.innerHTML = `<div class="banner error">${escapeHtml(res.diagnostics)}</div>`;
+        return;
+      }
+
+      if (activeTab === "tokens") {
+        let rowsHtml = st.rows.map((r, i) => {
+          let cls = "";
+          if (r.kind.startsWith("KW_")) cls = "kw";
+          else if (r.kind === "INT_LIT") cls = "lit";
+          else if (r.kind === "IDENT") cls = "id";
+          return `<tr><td>${i + 1}</td><td>${escapeHtml(r.loc)}</td><td><span class="tok-badge ${cls}">${escapeHtml(r.kind)}</span></td><td>${escapeHtml(r.lexeme)}</td></tr>`;
+        }).join("");
+        outputBody.innerHTML =
+          `<table class="tok-table"><thead><tr><th>#</th><th>Line:Col</th><th>Token Kind</th><th>Lexeme</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+        return;
+      }
+
+      outputBody.innerHTML = `<pre class="code-out">${escapeHtml(st.text)}</pre>`;
+    }
+
+    async function runCompile() {
+      compileBtn.disabled = true;
+      statusText.textContent = "Compiling with ./cminorcc ...";
+      try {
+        const resp = await fetch("/api/compile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: codeEl.value, execute: true }),
+        });
+        lastCompile = await resp.json();
+        updatePipelineBar(lastCompile);
+        if (!lastCompile.ok) {
+          setTab("diag");
+          statusText.textContent = `Failed at ${lastCompile.failed_stage}`;
+        } else {
+          renderOutput();
+          const ec = lastCompile.stages.run.exit_code;
+          statusText.textContent = ec !== null ? `Compiled OK · Exit code = ${ec}` : "Compiled OK";
+        }
+      } catch (err) {
+        statusText.textContent = "Server connection error";
+        outputBody.innerHTML = `<div class="banner error">Could not reach ui/server.py: ${escapeHtml(err)}</div>`;
+      } finally {
+        compileBtn.disabled = false;
+      }
+    }
+
+    async function runAllTests() {
+      testSuiteBtn.disabled = true;
+      setTab("tests");
+      outputBody.innerHTML = `<div class="banner">Running 203 automated tests (30 positive, 35 negative, limits, CLI, 120 fuzz)...</div>`;
+      statusText.textContent = "Running verification suite...";
+      try {
+        const resp = await fetch("/api/run-tests", { method: "POST", body: "{}" });
+        lastTestRun = await resp.json();
+        renderOutput();
+        statusText.textContent = lastTestRun.ok ? "All 203 tests passed!" : "Some tests failed";
+      } catch (err) {
+        outputBody.innerHTML = `<div class="banner error">Error running tests: ${escapeHtml(err)}</div>`;
+      } finally {
+        testSuiteBtn.disabled = false;
+      }
+    }
+
+    async function loadInit() {
+      const [sResp, cResp] = await Promise.all([
+        fetch("/api/samples"),
+        fetch("/api/capabilities"),
+      ]);
+      const sData = await sResp.json();
+      const cData = await cResp.json();
+
+      samples = sData.samples || [];
+      sampleSelect.innerHTML = samples.map((s, i) =>
+        `<option value="${i}">${s.kind === "negative" ? "⚠ " : "✓ "}${escapeHtml(s.name)}</option>`
+      ).join("");
+
+      if (samples.length > 0) {
+        codeEl.value = samples[0].code;
+        updateGutter();
+        updateCursor();
+      }
+
+      if (cData.version) {
+        versionLabel.textContent = `${cData.version} · Host: ${cData.host}`;
+      }
+      capBody.textContent = cData.capabilities || "Unavailable";
+
+      runCompile();
+    }
+
+    sampleSelect.addEventListener("change", () => {
+      const s = samples[Number(sampleSelect.value)];
+      if (s) {
+        codeEl.value = s.code;
+        updateGutter();
+        updateCursor();
+        setTab("diag");
+        runCompile();
+      }
+    });
+
+    compileBtn.addEventListener("click", runCompile);
+    testSuiteBtn.addEventListener("click", runAllTests);
+    capBtn.addEventListener("click", () => capModal.classList.add("open"));
+    closeModalBtn.addEventListener("click", () => capModal.classList.remove("open"));
+    capModal.addEventListener("click", (e) => {
+      if (e.target === capModal) capModal.classList.remove("open");
+    });
+
+    loadInit();
+  </script>
+</body>
+</html>
